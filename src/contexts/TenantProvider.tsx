@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { getTenantSlugFromHostname } from "@/lib/tenant";
 import { db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
@@ -75,43 +76,35 @@ async function fetchTenantProfile(tenantSlug: string | null): Promise<TenantProf
 
 export function TenantProvider({ children }: { children: React.ReactNode }) {
   const { profile } = useAuth();
-  const [tenantSlug, setTenantSlug] = useState<string | null>(null);
-  const [isTenantDomain, setIsTenantDomain] = useState(false);
+  const location = useLocation();
 
-  useEffect(() => {
-    const slugFromHostname = getTenantSlugFromHostname(window.location.hostname);
+  const slugFromHost = useMemo(
+    () => getTenantSlugFromHostname(),
+    [location.pathname, location.search]
+  );
 
-    if (slugFromHostname) {
-      setTenantSlug(slugFromHostname);
-      setIsTenantDomain(true);
-      return;
-    }
-
-    if (profile?.tenantSlug) {
-      setTenantSlug(profile.tenantSlug);
-      setIsTenantDomain(false);
-      return;
-    }
-
-    setTenantSlug(null);
-    setIsTenantDomain(false);
-  }, [profile?.tenantSlug]);
+  const isTenantDomain = Boolean(slugFromHost);
+  const tenantSlug =
+    slugFromHost ||
+    (profile?.tenantSlug && profile.role !== "STUDENT" ? profile.tenantSlug : null) ||
+    null;
 
   const { data: tenant = null, isLoading } = useQuery({
     queryKey: ["tenantProfile", tenantSlug],
     queryFn: () => fetchTenantProfile(tenantSlug),
     enabled: tenantSlug !== null,
-    // Provide a longer staleTime for highly static configuration data
     staleTime: 5 * 60 * 1000,
   });
 
   return (
-    <TenantContext.Provider value={{
-      tenant,
-      tenantSlug,
-      isTenantDomain,
-      loading: isLoading && tenantSlug !== null
-    }}>
+    <TenantContext.Provider
+      value={{
+        tenant,
+        tenantSlug,
+        isTenantDomain,
+        loading: Boolean(tenantSlug) && isLoading,
+      }}
+    >
       {children}
     </TenantContext.Provider>
   );
@@ -122,4 +115,3 @@ export function useTenant() {
   if (!ctx) throw new Error("useTenant must be used within TenantProvider");
   return ctx;
 }
-
