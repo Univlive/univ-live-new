@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { registerStudentForTenant } from "@/lib/studentRegistration";
 import logo from "../assets/univ-logo.png";
 import { generateSessionId, setLocalSessionId, syncSessionWithFirestore } from "@/lib/session";
+import { withTenantQuery } from "@/lib/tenant";
 
 type RoleUI = "student" | "educator";
 
@@ -112,7 +113,7 @@ export default function Signup() {
           setLocalSessionId(sid);
 
           toast.success("Account created!");
-          nav("/student");
+          nav(withTenantQuery("/student"));
           return;
         } catch (err: any) {
           // if email exists, try "join" by signing in
@@ -143,7 +144,7 @@ export default function Signup() {
               setLocalSessionId(sid);
 
               toast.success("Signed in and enrolled!");
-              nav("/student");
+              nav(withTenantQuery("/student"));
               return;
             } catch {
               toast.error("Account already exists. Please login instead.");
@@ -394,7 +395,7 @@ export default function Signup() {
               Already have an account?{" "}
               <Link
                 className="font-medium text-[#4F46E5] hover:underline"
-                to={`/login?role=${effectiveRole}`}
+                to={withTenantQuery(`/login?role=${effectiveRole}`)}
               >
                 Login
               </Link>

@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useTenant } from "@/contexts/TenantProvider";
+import { withTenantQuery } from "@/lib/tenant";
 import { Loader2 } from "lucide-react";
 
 export default function StudentRoute() {
@@ -21,16 +22,16 @@ export default function StudentRoute() {
 
   // Students must be on tenant domain
   if (!isTenantDomain) {
-    return <Navigate to="/login?role=student" replace state={{ from: location.pathname }} />;
+    return <Navigate to={withTenantQuery("/login?role=student")} replace state={{ from: location.pathname }} />;
   }
 
   if (!firebaseUser) {
-    return <Navigate to="/login?role=student" replace state={{ from: location.pathname }} />;
+    return <Navigate to={withTenantQuery("/login?role=student")} replace state={{ from: location.pathname }} />;
   }
 
   const role = String(profile?.role || "STUDENT").toUpperCase();
   if (role !== "STUDENT") {
-    return <Navigate to="/login?role=student" replace state={{ from: location.pathname }} />;
+    return <Navigate to={withTenantQuery("/login?role=student")} replace state={{ from: location.pathname }} />;
   }
 
   // Must be enrolled in this tenant
@@ -41,7 +42,7 @@ export default function StudentRoute() {
     : [];
 
   if (!tenantSlug || !enrolledTenants.includes(tenantSlug)) {
-    return <Navigate to="/signup?role=student" replace state={{ from: location.pathname }} />;
+    return <Navigate to={withTenantQuery("/signup?role=student")} replace state={{ from: location.pathname }} />;
   }
 
   return <Outlet />;

@@ -37,6 +37,7 @@ import univLogo from "@/assets/univ-logo-1.png";
 
 import { useAuth } from "@/contexts/AuthProvider";
 import { useTenant } from "@/contexts/TenantProvider";
+import { withTenantQuery } from "@/lib/tenant";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -202,7 +203,7 @@ export default function StudentLayout() {
     try {
       const auth = getAuth();
       await signOut(auth);
-      navigate("/login"); // adjust if your route differs
+      navigate(withTenantQuery("/login?role=student"));
     } catch (e) {
       console.error(e);
     }

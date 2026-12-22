@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { generateSessionId, setLocalSessionId, syncSessionWithFirestore } from "@/lib/session";
+import { withTenantQuery } from "@/lib/tenant";
 
 type RoleUI = "student" | "educator";
 
@@ -62,13 +63,17 @@ export default function Login() {
     if (authLoading || tenantLoading) return;
     if (!firebaseUser || !profile) return;
 
-    const role = String(profile.role || "").toUpperCase();
-    if (isTenantDomain && role === "STUDENT") {
-      nav("/student", { replace: true });
-    } else if (!isTenantDomain && (role === "EDUCATOR" || role === "ADMIN")) {
+    const signedInRole = String(profile.role || "").toUpperCase();
+    if (isTenantDomain && signedInRole === "STUDENT") {
+      nav(withTenantQuery("/student"), { replace: true });
+    } else if (
+      !isTenantDomain &&
+      (signedInRole === "EDUCATOR" || signedInRole === "ADMIN") &&
+      roleParam !== "student"
+    ) {
       nav("/educator", { replace: true });
     }
-  }, [authLoading, tenantLoading, firebaseUser, profile, isTenantDomain, nav]);
+  }, [authLoading, tenantLoading, firebaseUser, profile, isTenantDomain, nav, roleParam]);
 
   const title = useMemo(() => {
     if (tenantLoading) return "Loading…";
@@ -105,6 +110,12 @@ export default function Login() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isTenantDomain && effectiveRole === "student") {
+      toast.error("Students must login from their coaching URL (tenant website).");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -160,7 +171,7 @@ export default function Login() {
 
         toast.success("Welcome back!");
         await refreshProfile();
-        nav("/student", { replace: true });
+        nav(withTenantQuery("/student"), { replace: true });
         return;
 
       }
@@ -317,7 +328,7 @@ export default function Login() {
               </div>
 
               <Button
-                disabled={loading || authLoading}
+                disabled={loading || authLoading || tenantLoading}
                 className="w-full h-11 text-base bg-[#4F46E5] hover:bg-[#4338CA] text-white transition-colors"
               >
                 {loading || authLoading ? (
@@ -333,7 +344,7 @@ export default function Login() {
               Don’t have an account?{" "}
               <Link
                 className="font-medium text-[#4F46E5] hover:underline"
-                to={`/signup?role=${effectiveRole}`}
+                to={withTenantQuery(`/signup?role=${effectiveRole}`)}
               >
                 Sign up
               </Link>

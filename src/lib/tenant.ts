@@ -112,6 +112,22 @@ function findMatchingConfiguredDomain(hostname: string): string | null {
   return bestMatch;
 }
 
+function resolveQueryOrPersistedTenant(tenantFromQuery: string | null): string | null {
+  if (tenantFromQuery) {
+    persistLocalTenant(tenantFromQuery);
+    return tenantFromQuery;
+  }
+  return getPersistedLocalTenant();
+}
+
+function usesQueryTenant(hostname: string): boolean {
+  return (
+    isLocalHost(hostname) ||
+    isPreviewHost(hostname) ||
+    shouldAllowQueryFallbackOnAnyHost()
+  );
+}
+
 export function getTenantSlugFromHostname(hostnameArg?: string): string | null {
   const hostname =
     (hostnameArg || (typeof window !== "undefined" ? window.location.hostname : "")).toLowerCase();
@@ -119,11 +135,7 @@ export function getTenantSlugFromHostname(hostnameArg?: string): string | null {
 
   // LOCAL DEV SUPPORT
   if (hostname === "localhost" || hostname === "127.0.0.1") {
-    if (tenantFromQuery) {
-      persistLocalTenant(tenantFromQuery);
-      return tenantFromQuery;
-    }
-    return getPersistedLocalTenant();
+    return resolveQueryOrPersistedTenant(tenantFromQuery);
   }
 
   // Support for wildcard localhost subdomains (e.g. coaching.localhost or coaching.lvh.me)
@@ -138,9 +150,10 @@ export function getTenantSlugFromHostname(hostnameArg?: string): string | null {
 
   if (!appDomain) {
     // Preview deployments (or explicitly enabled fallback) can use ?tenant=slug.
-    if ((isPreviewHost(hostname) || shouldAllowQueryFallbackOnAnyHost()) && tenantFromQuery) {
-      persistLocalTenant(tenantFromQuery);
-      return tenantFromQuery;
+    // Keep the slug in sessionStorage so /login and /student stay on the tenant
+    // after React Router drops the query string.
+    if (isPreviewHost(hostname) || shouldAllowQueryFallbackOnAnyHost()) {
+      return resolveQueryOrPersistedTenant(tenantFromQuery);
     }
     return null;
   }
@@ -150,33 +163,55 @@ export function getTenantSlugFromHostname(hostnameArg?: string): string | null {
 
   const hostSuffix = parts.slice(-domainParts.length).join(".");
   if (hostSuffix !== appDomain) {
-    // Vercel preview domains can't use wildcard tenant subdomains by default,
-    // so allow explicit ?tenant=slug for dev/staging validation.
-    if (isPreviewHost(hostname) && tenantFromQuery) {
-      persistLocalTenant(tenantFromQuery);
-      return tenantFromQuery;
+    if (isPreviewHost(hostname) || shouldAllowQueryFallbackOnAnyHost()) {
+      return resolveQueryOrPersistedTenant(tenantFromQuery);
     }
     return null;
   }
 
   if (parts.length === domainParts.length) {
-    if (tenantFromQuery) {
-      persistLocalTenant(tenantFromQuery);
-      return tenantFromQuery;
+    if (usesQueryTenant(hostname) || tenantFromQuery) {
+      return resolveQueryOrPersistedTenant(tenantFromQuery);
     }
     return null;
   }
 
   const subdomain = parts[0];
   if (isReservedSubdomain(subdomain)) {
-    if (tenantFromQuery) {
-      persistLocalTenant(tenantFromQuery);
-      return tenantFromQuery;
+    if (usesQueryTenant(hostname) || tenantFromQuery) {
+      return resolveQueryOrPersistedTenant(tenantFromQuery);
     }
     return null;
   }
 
   return normalizeSlug(subdomain);
+}
+
+/** Keep ?tenant= on localhost / Vercel previews where there is no coaching subdomain. */
+export function withTenantQuery(path: string): string {
+  if (typeof window === "undefined") return path;
+
+  const slug = getTenantSlugFromHostname();
+  if (!slug) return path;
+
+  const hostname = window.location.hostname.toLowerCase();
+  if (!usesQueryTenant(hostname) && findMatchingConfiguredDomain(hostname)) {
+    const parts = hostname.split(".");
+    const domainParts = findMatchingConfiguredDomain(hostname)!.split(".");
+    if (parts.length > domainParts.length && !isReservedSubdomain(parts[0])) {
+      return path;
+    }
+  }
+
+  try {
+    const url = new URL(path, window.location.origin);
+    if (!url.searchParams.get("tenant")) {
+      url.searchParams.set("tenant", slug);
+    }
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return path;
+  }
 }
 
 export function buildTenantUrl(tenantSlug: string, path = "/"): string {

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/contexts/AuthProvider";
 import { useTenant } from "@/contexts/TenantProvider";
+import { withTenantQuery } from "@/lib/tenant";
 import { db } from "@/lib/firebase";
 import {
   collection,
@@ -37,7 +38,7 @@ export default function StudentTests() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (!authLoading && role && role !== "STUDENT") nav("/login?role=student");
+    if (!authLoading && role && role !== "STUDENT") nav(withTenantQuery("/login?role=student"));
   }, [authLoading, role, nav]);
 
   // Ensure student appears in educator learners list (idempotent)
@@ -302,7 +303,7 @@ export default function StudentTests() {
           <h1 className="text-xl font-semibold">Open your coaching URL</h1>
         </div>
         <p className="text-sm text-muted-foreground">Students must use their coaching website to access tests.</p>
-        <Button onClick={() => nav("/login?role=student")}>Go to Login</Button>
+        <Button onClick={() => nav(withTenantQuery("/login?role=student"))}>Go to Login</Button>
       </div>
     );
   }
@@ -327,7 +328,7 @@ export default function StudentTests() {
           <h1 className="text-xl font-semibold">Not enrolled</h1>
         </div>
         <p className="text-sm text-muted-foreground">Please signup on this coaching URL first.</p>
-        <Button onClick={() => nav("/signup?role=student")}>Signup</Button>
+        <Button onClick={() => nav(withTenantQuery("/signup?role=student"))}>Signup</Button>
       </div>
     );
   }
